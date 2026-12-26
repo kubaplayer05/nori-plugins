@@ -18,7 +18,7 @@ use nori_plugin_sdk::provider::{
     AccountState, Change, Field, FieldSpec, Identity, IdentityKind, LibrarySection, Page, Profile, ProfileRules, ProviderInfo, Request, SignInResult, SignInWay, StarKind, StreamSource, StreamUse,
 };
 use nori_plugin_sdk::types::{Album, AlbumPage, Artist, ArtistAbout, ArtistPage, ArtistRef, Error, ErrorKind, Explicit, Found, Playlist, PlaylistPage, ReleaseKind, Shelf, Song};
-use nori_plugin_sdk::{Account, Category, GuestStreams, Manifest, Provider, Row, SignInCopy, SongLink};
+use nori_plugin_sdk::{Account, Category, GuestStreams, Listening, Manifest, Provider, Row, SignInCopy, SongLink};
 
 use account::Kept;
 use host::{block, Host, Nori, Wire};
@@ -459,6 +459,14 @@ impl<H: Host + Sync> YouTube<H> {
     }
 }
 
+impl<H: Host + Sync> Listening for YouTube<H> {
+    fn recent_plays(&mut self) -> Result<Vec<Song>, Error> {
+        self.fresh()?;
+        let plays = block(self.open.api.history(&Wire(&self.host)));
+        self.after(plays).map(songs)
+    }
+}
+
 impl<H: Host + Sync> Provider for YouTube<H> {
     fn info(&mut self) -> Option<ProviderInfo> {
         Some(ProviderInfo {
@@ -724,7 +732,7 @@ const MANIFEST: Manifest = Manifest {
     ..Manifest::new("fm.nori.youtube-music")
 };
 
-nori_plugin_sdk::plugin!(YouTube, MANIFEST, provider, account);
+nori_plugin_sdk::plugin!(YouTube, MANIFEST, provider, account, listening);
 
 #[cfg(test)]
 mod tests;

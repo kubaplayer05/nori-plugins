@@ -22,6 +22,11 @@ remove the local favorite and mark it again while signed in.
 
 Playlists you make in nori are private on YouTube Music.
 
+In **History › Listening stats › All devices**, nori counts the recent history YouTube Music
+returns for your signed-in channel. Repeated entries count separately. The time shown is an
+estimate based on known song lengths. YouTube Music does not give a play time for each entry,
+so this view has no date filters.
+
 ## Recommendations on Home
 
 When YouTube Music offers moods or activities, choose one under **Listen now** to see

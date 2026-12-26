@@ -947,6 +947,21 @@ fn a_missing_album_target_or_refused_subscription_is_not_a_local_favorite() {
     assert_eq!(asked(&yt), 2);
 }
 
+#[test]
+fn recent_history_uses_the_open_account() {
+    let mut guest = opened(BTreeMap::new(), Vec::new());
+    assert!(matches!(guest.recent_plays(), Err(Error { kind: ErrorKind::Unauthorized, .. })));
+    assert_eq!(asked(&guest), 0);
+    let mut yt = signed_in(30, vec![answer(200, "library_songs", &[])]);
+    let plays = yt.recent_plays().unwrap();
+    assert_eq!(plays.len(), 3);
+    assert_eq!(plays[0].id, "yt-khnokW3Mw24");
+    let requests = yt.host.asked.lock().unwrap();
+    let body: serde_json::Value = serde_json::from_str(requests[0].body.as_deref().unwrap()).unwrap();
+    assert_eq!(body["browseId"], "FEmusic_history");
+    assert!(requests[0].header("Cookie").is_some());
+}
+
 /// Signed in, a song heard goes into the account's history; "now playing" asks nothing.
 #[test]
 fn a_play_goes_into_the_history() {
