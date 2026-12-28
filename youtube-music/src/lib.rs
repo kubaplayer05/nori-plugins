@@ -431,7 +431,7 @@ impl<H: Host + Sync> YouTube<H> {
         }
         let (api, wire) = (&self.open.api, &Wire(&self.host));
         let answer = if tracks_only {
-            block(api.search_tracks(wire, query))
+            block(api.find_tracks(wire, query))
         } else if songs == 0 {
             block(api.search(wire, query))
         } else {

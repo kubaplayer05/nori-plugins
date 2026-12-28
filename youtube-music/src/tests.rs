@@ -293,12 +293,11 @@ fn another_profile_never_uses_its_cookies() {
 }
 
 #[test]
-fn song_search_skips_the_album_filter_and_keeps_playlists() {
-    let mut yt = youtube(vec![answer(200, "search_all", &[]), answer(200, "search_songs", &[]), answer(200, "search_artists", &[]), answer(200, "queue", &[])]);
-    let Page::Found(v) = yt.read(Request::Search(("daft punk".into(), 2, 0, 0))).unwrap() else { panic!() };
-    assert_eq!(v.songs.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(), ["Fragments of Time (feat. Todd Edwards)", "Aerodynamic"]);
-    assert_eq!(v.playlists[0].id, "yt-VLPLqP3lYoQXDt7bqs9876k5BLSeTihDiyCu");
-    assert_eq!(yt.host.asked.lock().unwrap().iter().filter(|r| r.url.contains("/search?")).count(), 3);
+fn a_song_search_takes_one_request() {
+    let mut yt = youtube(vec![answer(200, "search_songs", &[]), answer(200, "queue", &[])]);
+    let Page::Found(v) = yt.read(Request::Search(("daft punk da funk".into(), 2, 0, 0))).unwrap() else { panic!() };
+    assert_eq!(v.songs[0].title, "Da Funk");
+    assert_eq!(yt.host.asked.lock().unwrap().iter().filter(|r| r.url.contains("/search?")).count(), 1);
 }
 
 /// A search keeps at most as many songs, albums and artists as asked, and its playlists under `yt-` ids.
@@ -307,7 +306,7 @@ fn a_search_is_cut_to_the_counts_asked() {
     let mut yt = youtube(vec![answer(200, "search_all", &[]), answer(200, "search_songs", &[]), answer(200, "search_albums", &[]), answer(200, "search_artists", &[])]);
     let Page::Found(v) = yt.read(Request::Search(("daft punk".into(), 2, 10, 1))).unwrap() else { panic!() };
     assert_eq!(v.songs.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(), ["Fragments of Time (feat. Todd Edwards)", "Aerodynamic"]);
-    assert_eq!(v.albums.len(), 3);
+    assert_eq!(v.albums.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), ["Random Access Memories"]);
     assert_eq!(v.artists.iter().map(|a| a.id.as_str()).collect::<Vec<_>>(), ["yt-UCRr1xG_2WIDs18a6cIiCxeA"]);
     assert_eq!(v.playlists.iter().map(|p| (p.id.as_str(), p.comment.as_deref())).collect::<Vec<_>>(), [("yt-VLPLqP3lYoQXDt7bqs9876k5BLSeTihDiyCu", Some("TimeStats • 223 views"))]);
 }
