@@ -312,6 +312,31 @@ fn a_search_is_cut_to_the_counts_asked() {
     assert_eq!(v.playlists.iter().map(|p| (p.id.as_str(), p.comment.as_deref())).collect::<Vec<_>>(), [("yt-VLPLqP3lYoQXDt7bqs9876k5BLSeTihDiyCu", Some("TimeStats • 223 views"))]);
 }
 
+/// YouTube lists its songs before the videos, and a page of songs alone fills the count asked: the first
+/// videos keep a place, as a live take or a remix is often only a video.
+#[test]
+fn a_full_page_of_songs_leaves_a_place_for_videos() {
+    let row = |id: usize, video: bool, live: bool| yt::Song { video_id: format!("{}{id}", if video { "v" } else { "s" }), video, live, ..Default::default() };
+    let search = |songs: usize, videos: usize| (0..songs).map(|i| row(i, false, false)).chain((0..videos).map(|i| row(i, true, false))).collect::<Vec<_>>();
+    let ids = |rows: Vec<yt::Song>, most: u32| found(yt::SearchResults { songs: rows, ..Default::default() }, most, 0, 0).songs.into_iter().map(|s| s.id).collect::<Vec<_>>();
+    let shown = ids(search(24, 7), 20);
+    assert_eq!(shown.len(), 20);
+    assert_eq!(shown[14..], ["yt-s14", "yt-v0", "yt-v1", "yt-v2", "yt-v3", "yt-v4"], "the best songs, then the best videos");
+    assert_eq!(ids(search(24, 2), 20)[17..], ["yt-s17", "yt-v0", "yt-v1"], "no place kept for videos there are not");
+    assert_eq!(ids(search(3, 30), 20).len(), 20, "few songs: videos fill the rest");
+    assert_eq!(ids(search(3, 3), 2), ["yt-s0", "yt-s1"], "a caller after a song or two gets songs");
+    let live = [row(0, false, false), row(0, true, true), row(1, true, false)];
+    assert_eq!(ids(live.into(), 20), ["yt-s0", "yt-v1"], "a live stream takes no place");
+}
+
+/// A row under the top result says "Video • 382M views" and links no artist: the count is no artist's name.
+#[test]
+fn a_view_count_is_no_artist() {
+    let by = |artist: &str| song(yt::Song { video_id: "v".into(), artist: artist.into(), ..Default::default() }).unwrap().artist;
+    assert_eq!([by("382M views"), by("1 view"), by("1,234 views")], ["", "", ""]);
+    assert_eq!([by("Scenic Views"), by("10 Views Band"), by("Mimi Lofi Chill")], ["Scenic Views", "10 Views Band", "Mimi Lofi Chill"]);
+}
+
 #[test]
 fn returning_to_a_search_uses_its_results_for_the_open_profile() {
     let mut yt = youtube(vec![answer(200, "search_all", &[]), answer(200, "search_songs", &[]), answer(200, "search_albums", &[]), answer(200, "search_artists", &[]), answer(200, "queue", &[])]);

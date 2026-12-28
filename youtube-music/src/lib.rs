@@ -100,7 +100,7 @@ fn song(s: yt::Song) -> Option<Song> {
     Some(Song {
         id: id(&s.video_id),
         title: s.title,
-        artist: s.artist,
+        artist: if artists.is_empty() && is_view_count(&s.artist) { String::new() } else { s.artist },
         artist_id: artists.first().and_then(|a| a.id.clone()),
         artists,
         album,
@@ -118,6 +118,13 @@ fn song(s: yt::Song) -> Option<Song> {
         bpm: 0,
         rating: 0,
     })
+}
+
+/// Whether `text` is a view count ("382M views"): what a search's row under its top result says where
+/// others name the artist.
+fn is_view_count(text: &str) -> bool {
+    let count = text.strip_suffix(" views").or_else(|| text.strip_suffix(" view"));
+    count.is_some_and(|n| n.starts_with(|c: char| c.is_ascii_digit()) && n.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | 'K' | 'M' | 'B')))
 }
 
 fn songs(s: Vec<yt::Song>) -> Vec<Song> {
@@ -164,9 +171,23 @@ fn cover(thumbnail: &str) -> String {
     yt::thumbnail_url(thumbnail, MARK).replace(&MARK.to_string(), "{size}")
 }
 
+/// The part of a search's songs, one in so many, that videos may take from YouTube Music's own songs.
+const VIDEO_SHARE: usize = 4;
+
+/// The first `most` of a search's `rows`: YouTube Music's songs, then videos. YouTube nearly always has
+/// `most` songs, so the first videos keep places at the end: a live take, a remix or a cover is often
+/// only a video.
+fn cut(rows: Vec<yt::Song>, most: usize) -> Vec<Song> {
+    let (videos, mut rows): (Vec<_>, Vec<_>) = rows.into_iter().filter(|s| !s.live).partition(|s| s.video);
+    rows.truncate(most - videos.len().min(most / VIDEO_SHARE));
+    rows.extend(videos);
+    rows.truncate(most);
+    songs(rows)
+}
+
 fn found(r: yt::SearchResults, songs_asked: u32, albums: u32, artists: u32) -> Found {
     Found {
-        songs: songs(r.songs).into_iter().take(songs_asked as usize).collect(),
+        songs: cut(r.songs, songs_asked as usize),
         albums: r.albums.into_iter().take(albums as usize).map(album).collect(),
         artists: r.artists.into_iter().take(artists as usize).map(artist).collect(),
         playlists: r.playlists.into_iter().map(|p| playlist(p, &[])).collect(),
